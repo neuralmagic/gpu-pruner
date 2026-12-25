@@ -104,7 +104,7 @@
       },
       "targets": [
         {
-          "expr": "gpu_pruner_idle_gpus",
+          "expr": "gpu_pruner_idle_workloads",
           "legendFormat": "Eligible"
         }
       ],
@@ -222,7 +222,7 @@
     },
     {
       "title": "Recent scale-downs",
-      "description": "Resources scaled to zero by gpu-pruner in the last hour.",
+      "description": "Resources scaled to zero by gpu-pruner in the last hour, by kind.",
       "type": "table",
       "gridPos": {
         "h": 8,
@@ -236,7 +236,7 @@
       },
       "targets": [
         {
-          "expr": "sum by (kind, namespace, name) (increase(gpu_pruner_scales_total[1h])) > 0",
+          "expr": "sum by (kind) (increase(gpu_pruner_scales_by_kind_total[1h])) > 0",
           "format": "table",
           "instant": true,
           "refId": "Recent scale-downs"
@@ -252,15 +252,11 @@
             },
             "renameByName": {
               "kind": "Kind",
-              "namespace": "Namespace",
-              "name": "Name",
               "Value": "Scale-downs (1h)"
             },
             "indexByName": {
               "kind": 0,
-              "namespace": 1,
-              "name": 2,
-              "Value": 3
+              "Value": 1
             }
           }
         }
