@@ -136,7 +136,53 @@ impl Metrics {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+
     use crate::metrics::Metrics;
+
+    /// Collect every `gpu_pruner_*` metric name used in an `expr` field.
+    fn collect_pruner_metrics(value: &serde_json::Value, found: &mut BTreeSet<String>) {
+        match value {
+            serde_json::Value::Object(map) => {
+                if let Some(expr) = map.get("expr").and_then(|e| e.as_str()) {
+                    found.extend(
+                        expr.split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+                            .filter(|token| token.starts_with("gpu_pruner_"))
+                            .map(String::from),
+                    );
+                }
+                map.values().for_each(|v| collect_pruner_metrics(v, found));
+            }
+            serde_json::Value::Array(items) => {
+                items.iter().for_each(|v| collect_pruner_metrics(v, found));
+            }
+            _ => {}
+        }
+    }
+
+    #[test]
+    fn dashboard_only_queries_exported_metrics() {
+        let m = Metrics::new().unwrap();
+        // Labelled metrics are only gathered once a label value exists.
+        m.scales_by_kind.with_label_values(&["Deployment"]).inc();
+        let exported: BTreeSet<String> = m
+            .registry
+            .gather()
+            .iter()
+            .map(|family| family.name().to_string())
+            .collect();
+
+        let dashboard = serde_json::from_str(include_str!("../../gpu-dashboard.json")).unwrap();
+        let mut queried = BTreeSet::new();
+        collect_pruner_metrics(&dashboard, &mut queried);
+        assert!(!queried.is_empty(), "no gpu_pruner_* queries found");
+
+        let missing: Vec<_> = queried.difference(&exported).collect();
+        assert!(
+            missing.is_empty(),
+            "gpu-dashboard.json queries metrics that are not exported: {missing:?}"
+        );
+    }
 
     #[test]
     fn metrics_register_and_render() {
